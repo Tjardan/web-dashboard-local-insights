@@ -121,6 +121,20 @@ const TOOLS = [
           description:
             "Case-insensitive part of a model name; only sessions that record their model (Codex) can match (optional)",
         },
+        client: {
+          type: "string",
+          description:
+            "Case-insensitive part of the client that started the session, e.g. 'codex_exec' or an app-server client name (Codex only, optional)",
+        },
+        sessionId: {
+          type: "string",
+          description: "Exact session id; returns that session if it matches the query (optional)",
+        },
+        parentSessionId: {
+          type: "string",
+          description:
+            "Exact parent session id: only sessions forked from or delegated by that session (Codex only, optional)",
+        },
         role: {
           type: "string",
           enum: ["any", "user"],
@@ -193,6 +207,9 @@ async function handleRequest(req: JsonRpcRequest): Promise<void> {
               since: args["since"] as string | undefined,
               until: args["until"] as string | undefined,
               model: args["model"] as string | undefined,
+              client: args["client"] as string | undefined,
+              sessionId: args["sessionId"] as string | undefined,
+              parentSessionId: args["parentSessionId"] as string | undefined,
               role: args["role"] as RoleSelector | undefined,
               source: args["source"] as SourceSelector | undefined,
               includeContent: args["includeContent"] as boolean | undefined,

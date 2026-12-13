@@ -99,6 +99,20 @@ describe("codex provider opt-in", () => {
     expect(await m.searchBM25({ query: "ontvangen", source: "codex", until: "2000-01-01" })).toHaveLength(0);
   });
 
+  it("filters on client, sessionId and parentSessionId", async () => {
+    process.env["DEVPULSE_CODEX"] = "1";
+    await put("2026-12-13", ID1, { originator: "codex_exec" });
+    await put("2026-12-13", ID2, { originator: "beatshaper_astra", parent: ID1 });
+    const m = await load();
+    const ids = async (p: Record<string, string>) =>
+      (await m.searchBM25({ query: "ontvangen", source: "codex", ...p })).map((r) => r.id).sort();
+    expect(await ids({})).toEqual([ID1, ID2].sort());
+    expect(await ids({ client: "ASTRA" })).toEqual([ID2]);
+    expect(await ids({ sessionId: ID1 })).toEqual([ID1]);
+    expect(await ids({ parentSessionId: ID1 })).toEqual([ID2]);
+    expect(await ids({ parentSessionId: ID2 })).toEqual([]);
+  });
+
   it("skips a corrupt rollout without failing the listing", async () => {
     process.env["DEVPULSE_CODEX"] = "1";
     await put("2026-12-13", ID1);

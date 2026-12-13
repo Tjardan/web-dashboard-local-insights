@@ -82,6 +82,9 @@ const INJECTED_TAGS = [
   "plugins",
   "apps",
   "world_state",
+  // attachment wrappers around input_image / input_audio parts (carry the local path)
+  "image",
+  "audio",
 ];
 
 const INJECTED_RE = new RegExp(

@@ -86,6 +86,9 @@ describe("parseCodexRollout", () => {
   it("stripCodexInjections removes harness blocks only", () => {
     expect(stripCodexInjections("<environment_context>x</environment_context> echte vraag")).toBe("echte vraag");
     expect(stripCodexInjections("# AGENTS.md instructions for x\nfoo")).toBe("");
+    expect(
+      stripCodexInjections('<image name=[Image #1] path="C:\\x\\a.png">\n</image>\n<audio name=[Audio #1] path="C:\\x\\b.wav">\n</audio>\nwat hoor je?'),
+    ).toBe("wat hoor je?");
   });
 
   it("applies the existing truncation policy to a large session (newest part kept)", () => {

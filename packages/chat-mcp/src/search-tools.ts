@@ -154,6 +154,12 @@ export interface SearchBM25Params {
   until?: string;
   /** Case-insensitive substring of the model name (only sessions that record a model, i.e. Codex) */
   model?: string;
+  /** Case-insensitive part of the client that started the session (Codex originator, e.g. codex_exec) */
+  client?: string;
+  /** Exact session id (within any source) */
+  sessionId?: string;
+  /** Exact parent session id: sessions forked from or spawned by that session (Codex) */
+  parentSessionId?: string;
   /** "user" searches only the user's own messages; default "any" */
   role?: RoleSelector;
   /** Which chat source to search. Default "all". */
@@ -198,7 +204,9 @@ export async function searchBM25(
   // When a date filter is active, retrieve a wider candidate set: the filter is
   // applied per result, so slicing to topK first would let older-but-higher-scoring
   // sessions crowd out the matches that actually fall inside the window.
-  const filtered = !!(params.since || params.until || params.model);
+  const filtered = !!(
+    params.since || params.until || params.model || params.client || params.sessionId || params.parentSessionId
+  );
   const candidateK = filtered ? Math.max(topK * 5, 50) : topK;
   const results = cache.bm25.search(params.query, candidateK);
 
@@ -221,6 +229,9 @@ export async function searchBM25(
       if (!Number.isNaN(u) && t > u) continue;
     }
     if (params.model && !(entry.model ?? "").toLowerCase().includes(params.model.toLowerCase())) continue;
+    if (params.client && !(entry.client ?? "").toLowerCase().includes(params.client.toLowerCase())) continue;
+    if (params.sessionId && entry.id !== params.sessionId.trim()) continue;
+    if (params.parentSessionId && entry.parentId !== params.parentSessionId.trim()) continue;
 
     enriched.push({
       id: entry.id,
