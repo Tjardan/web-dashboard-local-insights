@@ -8,10 +8,13 @@
 import type { ChatSource, SessionProvider } from "./types.js";
 import { copilotProvider } from "./storage.js";
 import { claudeProvider } from "./claude-storage.js";
+import { codexProvider } from "./codex-storage.js";
 
 export const PROVIDERS: readonly SessionProvider[] = [
   copilotProvider,
   claudeProvider,
+  // Opt-in (DEVPULSE_CODEX=1): reports itself unavailable and lists nothing otherwise
+  codexProvider,
 ];
 
 export function getProvider(source: ChatSource): SessionProvider | undefined {

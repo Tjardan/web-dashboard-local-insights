@@ -236,7 +236,7 @@ De tekst reist via `GET /api/chat-sessions` → connector → `meta.extra.indexa
 BM25-index (gewicht ×1, tegenover titel ×3 en description/projectId ×2) en de eerste 2.000 tekens
 gaan mee in het vectordocument.
 
-### Twee chatbronnen achter één `SessionProvider`
+### Chatbronnen achter één `SessionProvider`
 
 Chatsessies komen van schijf, niet van een API, en er zijn twee bronnen met niets gemeen behalve dat
 het JSONL is. Ze zitten achter de `SessionProvider`-interface
@@ -247,6 +247,7 @@ het JSONL is. Ze zitten achter de `SessionProvider`-interface
 | --- | --- | --- |
 | `copilot` | `%APPDATA%\Code\User\workspaceStorage\<hash>\chatSessions\` | snapshot (`kind:0`) plus patches die je moet replayen; projectpad via `workspace.json` |
 | `claude` | `~/.claude/projects/<encoded-cwd>/<sessionId>.jsonl` | plat append-only; projectpad staat als `cwd` op elk record |
+| `codex` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | plat JSONL met `{type, payload}`; **opt-in** via `DEVPULSE_CODEX=1`, zie docs/plan.md |
 
 Lees het Claude-projectpad **uit het `cwd`-veld**, niet uit de mapnaam: die codering is lossy
 (`\` en `.` worden allebei `-`), dus `d--Anta-afas-help--worktrees-tbr-feature1` valt niet eenduidig
@@ -270,7 +271,7 @@ Beide providers leveren dezelfde `ConversationTurn[]`, zodat `buildIndexableText
 `extractSnippet` en de hele UI bronagnostisch blijven. In de gedeelde BM25-index is de documentsleutel
 `${source}:${id}`, want sessie-ID's zijn alleen binnen hun eigen bron uniek.
 
-`devpulse_search` neemt een `source`-parameter (`all` | `copilot` | `claude`) en elk resultaat draagt
+`devpulse_search` neemt een `source`-parameter (`all` | `copilot` | `claude` | `codex`); de Codex-bron staat standaard uit (privacy, zie docs/plan.md) en `role: "user"` zoekt alleen in eigen berichten. Elk resultaat draagt
 zijn `source`. Een bron zonder leesbare sessies op deze machine wordt bij `all` simpelweg
 overgeslagen.
 

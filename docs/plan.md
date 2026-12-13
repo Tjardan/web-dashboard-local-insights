@@ -169,6 +169,21 @@ stuk voor stuk gedragsfouten in pure functies over data die je met de hand niet 
 - [x] `chatSessionUrl`: het strippen van de `claude:`-prefix — precies de bug die drie views stil Claude-sessies liet laten vallen
 - [ ] Connectors, stores en de Vite API-plugin. Die hebben echte opslag of een DOM nodig; verificatie loopt daar nog via de browser
 
+### Codex als derde chatbron (alleen MCP, opt-in)
+
+`codexProvider` ([`codex-storage.ts`](../packages/chat-mcp/src/codex-storage.ts), parser in
+[`codex-formatter.ts`](../packages/chat-mcp/src/codex-formatter.ts)) maakt sessies van de OpenAI Codex CLI, de
+Codex desktop-app en Codex-taken die de Claude Code-plugin start doorzoekbaar via `devpulse_search`
+(`source: "codex"`). Het dashboard (Vite-kant) kent de bron nog niet.
+
+- **Opslag:** `~/.codex/sessions/YYYY/MM/DD/rollout-<ts>-<threadId>.jsonl` (plus `~/.codex/archived_sessions/` als die bestaat; `CODEX_HOME` verplaatst de map). Per regel `{timestamp, ordinal, type, payload}`; gelezen worden `session_meta` (id, cwd, originator, source, git, ouder), `turn_context` (model, effort; de laatste wint) en `response_item`-berichten met rol `user`/`assistant`. `event_msg` `user_message`/`agent_message` dienen alleen als terugval voor oudere rollouts zonder `response_item`-berichten.
+- **Standaard UIT (privacy).** De MCP-server draait ook in zakelijke Claude-sessies. Zonder `DEVPULSE_CODEX=1` meldt de provider zich onbeschikbaar, leest hij niets en schrijft hij niets naar de parsecache. Optioneel beperkt `DEVPULSE_CODEX_WORKSPACES=C:\Projects\beatshaper;C:\Projects\astra-lab` (gescheiden met `;`) de bron tot die paden (prefixmatch op padgrens, hoofdletterongevoelig). Een rollout buiten de lijst wordt na de eerste regel (`session_meta`) niet verder gelezen en niet gecachet. Zonder lijst: alle Codex-sessies.
+- **Wat in de index komt:** alleen wat de gebruiker typte en wat de assistent zichtbaar antwoordde. Nooit: reasoning/`encrypted_content`, `developer`-berichten, harness-injecties (AGENTS.md-blok, `<environment_context>`, skill-lijsten, berichten met `client_authored: false`), tool-calls en -output, token- en rate-limitregels, `session_meta.base_instructions`. Lange sessies volgen het bestaande beleid (nieuwste deel, 100.000 tekens).
+- **Geen dubbele index:** een Codex-taak vanuit Claude Code staat als rollout én als `tool_result` in het Claude-gesprek. Claude-`tool_result`s worden niet geïndexeerd (behalve `AskUserQuestion`-antwoorden), dus de rollout is de enige bron.
+- **Metadata per resultaat (alleen Codex):** `client` (originator), `model`, `effort`, `parentId` (fork/spawn-ouder), `gitBranch`, `gitRepo`.
+- **Nieuwe, optionele zoekparameters (alle bronnen):** `until`, `model` (deelstring; alleen sessies die een model vastleggen, nu Codex), `role: "user"` (zoek alleen in eigen berichten; gebruikt `SessionSummary.userText`, `CACHE_VERSION` is daarvoor naar 3 gegaan) en `source: "codex"`.
+- **Niet lokaal:** ChatGPT-webgesprekken, ook in Work-modus, staan niet op deze machine. Ze zouden alleen via de officiële export (Settings → Data controls → Export data) doorzoekbaar kunnen worden; die import is bewust niet gebouwd.
+
 ### Fase 4 — Uitbreiding Bronnen
 
 - [x] **Claude Code-chats als tweede chatbron** — `claudeProvider` in de MCP, `claude-chat`-connector in het dashboard, oranje badge, uitklapbaar in de timeline

@@ -119,7 +119,7 @@ export interface ClaudeRecord {
 // ─── Parsed / domain types ──────────────────────────────────────────────────
 
 /** Which assistant produced a chat session. */
-export type ChatSource = "copilot" | "claude";
+export type ChatSource = "copilot" | "claude" | "codex";
 
 /**
  * Lightweight session descriptor — returned by list tools.
@@ -145,6 +145,17 @@ export interface SessionSummary {
    * Only populated when listSessions() is called with includeIndexableText: true.
    */
   indexableText?: string;
+  /** Only the user's own messages (for role:"user" searches). Populated together with indexableText. */
+  userText?: string;
+  /** Codex: who started the thread (originator, e.g. codex_exec, app-server client) */
+  client?: string;
+  /** Codex: model and reasoning effort of the last turn */
+  model?: string;
+  effort?: string;
+  /** Codex: thread this one was forked or spawned from */
+  parentId?: string;
+  gitBranch?: string;
+  gitRepo?: string;
 }
 
 /**
