@@ -12,12 +12,25 @@ export {
   resolveClaudeRoot,
   CLAUDE_ROOT,
 } from "./claude-storage.js";
+export {
+  codexProvider,
+  isCodexEnabled,
+  isWorkspaceAllowed,
+  codexWorkspaceAllowlist,
+  resolveCodexHome,
+} from "./codex-storage.js";
+export {
+  parseCodexRollout,
+  codexSessionTitle,
+  stripCodexInjections,
+} from "./codex-formatter.js";
 export { PROVIDERS, getProvider, resolveProviders } from "./providers.js";
 export {
   buildTurns,
   formatSessionAsMarkdown,
   extractSnippet,
   buildIndexableText,
+  buildUserText,
   buildLLMContext,
 } from "./formatter.js";
 export {
@@ -48,4 +61,5 @@ export type {
   SearchBM25Result,
   IndexStatusResult,
   SourceSelector,
+  RoleSelector,
 } from "./search-tools.js";

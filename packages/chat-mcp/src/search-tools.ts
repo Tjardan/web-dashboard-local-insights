@@ -46,7 +46,17 @@ interface IndexedEntry {
   messageCount: number;
   /** Stripped turn content (user messages + AI answers, no thinking/tool calls) for BM25 + snippet extraction */
   text: string;
+  /** Codex-only metadata, absent for other sources */
+  client?: string;
+  model?: string;
+  effort?: string;
+  parentId?: string;
+  gitBranch?: string;
+  gitRepo?: string;
 }
+
+/** Which messages to search: "any" (default) = user + assistant, "user" = only the user's own messages. */
+export type RoleSelector = "any" | "user";
 
 interface IndexCache {
   entries: IndexedEntry[];
@@ -75,8 +85,9 @@ const INDEX_TTL_MS = 5 * 60 * 1000; // 5 minutes
 async function ensureIndex(
   workspaceFilter?: string,
   source: SourceSelector = "all",
+  role: RoleSelector = "any",
 ): Promise<IndexCache> {
-  const key = `${source}|${workspaceFilter?.trim().toLowerCase() ?? ""}`;
+  const key = `${source}|${role}|${workspaceFilter?.trim().toLowerCase() ?? ""}`;
   const now = new Date();
   const cached = indexCaches.get(key);
   if (cached && now.getTime() - cached.indexedAt.getTime() < INDEX_TTL_MS) {
@@ -103,7 +114,13 @@ async function ensureIndex(
     creationDate: s.creationDate,
     lastModified: s.lastModified,
     messageCount: s.messageCount,
-    text: s.indexableText ?? s.title,
+    text: (role === "user" ? s.userText : s.indexableText) ?? s.title,
+    ...(s.client ? { client: s.client } : {}),
+    ...(s.model ? { model: s.model } : {}),
+    ...(s.effort ? { effort: s.effort } : {}),
+    ...(s.parentId ? { parentId: s.parentId } : {}),
+    ...(s.gitBranch ? { gitBranch: s.gitBranch } : {}),
+    ...(s.gitRepo ? { gitRepo: s.gitRepo } : {}),
   }));
 
   // Merging two providers loses the per-provider ordering, so sort again.
@@ -133,6 +150,18 @@ export interface SearchBM25Params {
   workspaceFilter?: string;
   topK?: number;
   since?: string;
+  /** ISO-8601 date — only include sessions modified before this date */
+  until?: string;
+  /** Case-insensitive substring of the model name (only sessions that record a model, i.e. Codex) */
+  model?: string;
+  /** Case-insensitive part of the client that started the session (Codex originator, e.g. codex_exec) */
+  client?: string;
+  /** Exact session id (within any source) */
+  sessionId?: string;
+  /** Exact parent session id: sessions forked from or spawned by that session (Codex) */
+  parentSessionId?: string;
+  /** "user" searches only the user's own messages; default "any" */
+  role?: RoleSelector;
   /** Which chat source to search. Default "all". */
   source?: SourceSelector;
   /** When true, include the session's indexable text (all turns, thinking and tool calls stripped) in each result */
@@ -152,6 +181,13 @@ export interface SearchBM25Result {
   creationDate: string;
   lastModified: string;
   messageCount: number;
+  /** Codex-only metadata, present when known */
+  client?: string;
+  model?: string;
+  effort?: string;
+  parentId?: string;
+  gitBranch?: string;
+  gitRepo?: string;
   snippet?: string;
   /** Session content — only present when includeContent=true */
   content?: string;
@@ -160,7 +196,7 @@ export interface SearchBM25Result {
 export async function searchBM25(
   params: SearchBM25Params,
 ): Promise<SearchBM25Result[]> {
-  const cache = await ensureIndex(params.workspaceFilter, params.source);
+  const cache = await ensureIndex(params.workspaceFilter, params.source, params.role);
 
   const topK = params.topK ?? 6;
   const contentMaxChars = params.contentMaxChars ?? 8000;
@@ -168,7 +204,12 @@ export async function searchBM25(
   // When a date filter is active, retrieve a wider candidate set: the filter is
   // applied per result, so slicing to topK first would let older-but-higher-scoring
   // sessions crowd out the matches that actually fall inside the window.
-  const candidateK = params.since ? Math.max(topK * 5, 50) : topK;
+  const filtered = !!(
+    params.since || params.until || params.model || params.client || params.sessionId || params.parentSessionId
+  );
+  // An exact id lookup must not depend on the BM25 rank of that session: search every document.
+  const exactId = !!(params.sessionId || params.parentSessionId);
+  const candidateK = exactId ? cache.entries.length : filtered ? Math.max(topK * 5, 50) : topK;
   const results = cache.bm25.search(params.query, candidateK);
 
   const enriched: SearchBM25Result[] = [];
@@ -180,7 +221,21 @@ export async function searchBM25(
     if (!entry) continue;
 
     // Optional date filter
-    if (params.since && entry.lastModified < params.since) continue;
+    const t = new Date(entry.lastModified).getTime();
+    if (params.since) {
+      const s = new Date(params.since).getTime();
+      if (!Number.isNaN(s) ? t < s : entry.lastModified < params.since) continue;
+    }
+    if (params.until) {
+      // A date-only value (2026-12-01) includes that whole day; an unparsable value is ignored.
+      let u = new Date(params.until).getTime();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(params.until.trim())) u += 24 * 60 * 60 * 1000 - 1;
+      if (!Number.isNaN(u) && t > u) continue;
+    }
+    if (params.model && !(entry.model ?? "").toLowerCase().includes(params.model.toLowerCase())) continue;
+    if (params.client && !(entry.client ?? "").toLowerCase().includes(params.client.toLowerCase())) continue;
+    if (params.sessionId && entry.id !== params.sessionId.trim()) continue;
+    if (params.parentSessionId && entry.parentId !== params.parentSessionId.trim()) continue;
 
     enriched.push({
       id: entry.id,
@@ -192,6 +247,12 @@ export async function searchBM25(
       creationDate: entry.creationDate,
       lastModified: entry.lastModified,
       messageCount: entry.messageCount,
+      ...(entry.client ? { client: entry.client } : {}),
+      ...(entry.model ? { model: entry.model } : {}),
+      ...(entry.effort ? { effort: entry.effort } : {}),
+      ...(entry.parentId ? { parentId: entry.parentId } : {}),
+      ...(entry.gitBranch ? { gitBranch: entry.gitBranch } : {}),
+      ...(entry.gitRepo ? { gitRepo: entry.gitRepo } : {}),
       snippet:
         entry.text !== entry.title
           ? extractSnippet(entry.text, params.query, 160)

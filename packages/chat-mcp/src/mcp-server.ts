@@ -26,6 +26,7 @@ import {
   searchBM25,
   getIndexStatus,
   type SourceSelector,
+  type RoleSelector,
 } from "./search-tools.js";
 
 // ─── Token estimation ──────────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ const TOOLS = [
   {
     name: "devpulse_search",
     description:
-      "USE THIS TOOL to search through local AI chat history — both VS Code Copilot and Claude Code sessions. BM25+ lexical search — no API key or token required. Returns the top matching chat sessions with title, date, workspace, source, relevance score and optional full session content. Use this whenever the user asks about past chats, previous bugs, decisions, solutions or anything from chat history. For analysis or summarisation, set includeContent=true so the calling LLM can work directly with session content — no separate AI call needed.",
+      "USE THIS TOOL to search through local AI chat history — VS Code Copilot, Claude Code and (when the user enabled it with DEVPULSE_CODEX=1) OpenAI Codex sessions. BM25+ lexical search — no API key or token required. Returns the top matching chat sessions with title, date, workspace, source, relevance score and optional full session content. Use this whenever the user asks about past chats, previous bugs, decisions, solutions or anything from chat history. For analysis or summarisation, set includeContent=true so the calling LLM can work directly with session content — no separate AI call needed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -106,9 +107,39 @@ const TOOLS = [
         },
         source: {
           type: "string",
-          enum: ["all", "copilot", "claude"],
+          enum: ["all", "copilot", "claude", "codex"],
           description:
-            "Which chat history to search: 'copilot' for VS Code Copilot, 'claude' for Claude Code, 'all' for both (default). A source with no sessions on this machine is skipped.",
+            "Which chat history to search: 'copilot' for VS Code Copilot, 'claude' for Claude Code, 'codex' for OpenAI Codex (opt-in, DEVPULSE_CODEX=1), 'all' for every available source (default). A source with no sessions on this machine is skipped.",
+        },
+        until: {
+          type: "string",
+          description:
+            "ISO-8601 date or date-time — only include sessions last modified on or before it; a date alone includes that whole day (optional)",
+        },
+        model: {
+          type: "string",
+          description:
+            "Case-insensitive part of a model name; only sessions that record their model (Codex) can match (optional)",
+        },
+        client: {
+          type: "string",
+          description:
+            "Case-insensitive part of the client that started the session, e.g. 'codex_exec' or an app-server client name (Codex only, optional)",
+        },
+        sessionId: {
+          type: "string",
+          description: "Exact session id; returns that session if it matches the query (optional)",
+        },
+        parentSessionId: {
+          type: "string",
+          description:
+            "Exact parent session id: only sessions forked from or delegated by that session (Codex only, optional)",
+        },
+        role: {
+          type: "string",
+          enum: ["any", "user"],
+          description:
+            "'user' searches only the user's own messages (to separate what the user said from model conclusions); 'any' (default) searches user and assistant text. Session titles still count in both modes.",
         },
         includeContent: {
           type: "boolean",
@@ -174,6 +205,12 @@ async function handleRequest(req: JsonRpcRequest): Promise<void> {
               workspaceFilter: args["workspaceFilter"] as string | undefined,
               topK: args["topK"] as number | undefined,
               since: args["since"] as string | undefined,
+              until: args["until"] as string | undefined,
+              model: args["model"] as string | undefined,
+              client: args["client"] as string | undefined,
+              sessionId: args["sessionId"] as string | undefined,
+              parentSessionId: args["parentSessionId"] as string | undefined,
+              role: args["role"] as RoleSelector | undefined,
               source: args["source"] as SourceSelector | undefined,
               includeContent: args["includeContent"] as boolean | undefined,
               contentMaxChars: args["contentMaxChars"] as number | undefined,

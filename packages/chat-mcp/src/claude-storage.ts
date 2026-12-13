@@ -27,7 +27,7 @@ import type {
   SessionSummary,
 } from "./types.js";
 import { buildClaudeTurns, claudeSessionTitle } from "./claude-formatter.js";
-import { buildIndexableText } from "./formatter.js";
+import { buildIndexableText, buildUserText } from "./formatter.js";
 import {
   pruneSessionCache,
   withSessionCache,
@@ -242,8 +242,10 @@ export const claudeProvider: SessionProvider = {
 
             // Always built, regardless of opts — see the note in storage.ts.
             let indexableText: string | undefined;
+            let userText: string | undefined;
             try {
               indexableText = buildIndexableText(turns);
+              userText = buildUserText(turns);
             } catch {
               // One bad session must not break the index
             }
@@ -259,6 +261,7 @@ export const claudeProvider: SessionProvider = {
               messageCount: turns.length,
               totalChars,
               indexableText,
+              userText,
             } satisfies SessionSummary;
           },
         );

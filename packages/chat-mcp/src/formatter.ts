@@ -421,6 +421,20 @@ export function buildIndexableText(turns: ConversationTurn[]): string {
 }
 
 /**
+ * Text of the user's own messages only, for `role: "user"` searches. Same
+ * 100k cap as buildIndexableText; the newest messages are kept when it overflows.
+ */
+export function buildUserText(turns: ConversationTurn[]): string {
+  const text = turns
+    .map((t) => t.userMessage.trim())
+    .filter(Boolean)
+    .join("\n");
+  if (text.length <= INDEXABLE_TEXT_MAX_CHARS) return text;
+  const head = INDEX_TRUNCATED_MARKER + "\n";
+  return head + takeTail(text, INDEXABLE_TEXT_MAX_CHARS - head.length);
+}
+
+/**
  * Build token-efficient context to pass to an LLM for a retrieved session.
  * Applies recap-delta: if a /compact turn exists at index N, returns only the
  * <summary> content + turn N and everything after it — skipping the verbose

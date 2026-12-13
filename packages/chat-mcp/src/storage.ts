@@ -12,7 +12,7 @@ import type {
   SessionSummary,
   WorkspaceInfo,
 } from "./types.js";
-import { buildTurns, buildIndexableText } from "./formatter.js";
+import { buildTurns, buildIndexableText, buildUserText } from "./formatter.js";
 import {
   pruneSessionCache,
   withSessionCache,
@@ -307,8 +307,10 @@ export async function listSessions(
           // Always built, regardless of opts: the cache entry is shared with
           // callers that do need the text, and is stripped again below.
           let indexableText: string | undefined;
+          let userText: string | undefined;
           try {
             indexableText = buildIndexableText(turns);
+            userText = buildUserText(turns);
           } catch {
             // Silently skip — one bad session won't break the index
           }
@@ -335,6 +337,7 @@ export async function listSessions(
             messageCount: snapshot.requests.length,
             totalChars,
             indexableText,
+            userText,
           };
         },
       );

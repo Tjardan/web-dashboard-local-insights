@@ -36,7 +36,7 @@ import type { ChatSource, SessionSummary } from "./types.js";
  * buildIndexableText() would keep serving yesterday's text for every session
  * that happens not to be touched again.
  */
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 
 interface CacheEntry {
   v: number;
@@ -228,7 +228,7 @@ export async function pruneSessionCache(source: ChatSource): Promise<void> {
 
 /** Drop a summary's indexable text for callers that did not ask for it. */
 export function withoutIndexableText(s: SessionSummary): SessionSummary {
-  if (s.indexableText === undefined) return s;
-  const { indexableText: _unused, ...rest } = s;
+  if (s.indexableText === undefined && s.userText === undefined) return s;
+  const { indexableText: _unused, userText: _unused2, ...rest } = s;
   return rest;
 }
