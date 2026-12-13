@@ -207,7 +207,9 @@ export async function searchBM25(
   const filtered = !!(
     params.since || params.until || params.model || params.client || params.sessionId || params.parentSessionId
   );
-  const candidateK = filtered ? Math.max(topK * 5, 50) : topK;
+  // An exact id lookup must not depend on the BM25 rank of that session: search every document.
+  const exactId = !!(params.sessionId || params.parentSessionId);
+  const candidateK = exactId ? cache.entries.length : filtered ? Math.max(topK * 5, 50) : topK;
   const results = cache.bm25.search(params.query, candidateK);
 
   const enriched: SearchBM25Result[] = [];
@@ -225,7 +227,9 @@ export async function searchBM25(
       if (!Number.isNaN(s) ? t < s : entry.lastModified < params.since) continue;
     }
     if (params.until) {
-      const u = new Date(params.until).getTime();
+      // A date-only value (2026-12-01) includes that whole day; an unparsable value is ignored.
+      let u = new Date(params.until).getTime();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(params.until.trim())) u += 24 * 60 * 60 * 1000 - 1;
       if (!Number.isNaN(u) && t > u) continue;
     }
     if (params.model && !(entry.model ?? "").toLowerCase().includes(params.model.toLowerCase())) continue;

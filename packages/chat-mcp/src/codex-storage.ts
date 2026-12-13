@@ -61,12 +61,19 @@ function normalizePath(p: string): string {
   return p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
-/** Parsed allowlist; empty array means "no restriction". */
+/** Never equals a normalized path: an allowlist that was set but parses to nothing allows nothing. */
+const ALLOW_NOTHING = "<none>";
+
+/** Parsed allowlist; empty array means "no restriction" (variable unset or blank). Fails closed otherwise. */
 export function codexWorkspaceAllowlist(): string[] {
-  return (process.env["DEVPULSE_CODEX_WORKSPACES"] ?? "")
+  const raw = process.env["DEVPULSE_CODEX_WORKSPACES"] ?? "";
+  const list = raw
     .split(/[;\n]/)
     .map((s) => normalizePath(s.trim()))
     .filter(Boolean);
+  // ";" or "/" is a set-but-empty allowlist: allow nothing rather than everything
+  if (list.length === 0 && /[^\s]/.test(raw)) return [ALLOW_NOTHING];
+  return list;
 }
 
 /** Prefix match on a path boundary: `c:/p/app` matches `c:/p/app` and `c:/p/app/x`, not `c:/p/application`. */
@@ -282,8 +289,15 @@ export const codexProvider: SessionProvider = {
     } catch {
       return undefined;
     }
-    const parsed = parseCodexRollout(text);
+    let parsed: ReturnType<typeof parseCodexRollout>;
+    try {
+      parsed = parseCodexRollout(text);
+    } catch {
+      return undefined;
+    }
     if (!parsed) return undefined;
+    // Same defence in depth as listSessions: the parsed cwd must satisfy the allowlist too
+    if (!isWorkspaceAllowed(parsed.meta.cwd)) return undefined;
 
     let turns = parsed.turns;
     if (opts.fromTurn !== undefined || opts.toTurn !== undefined) {

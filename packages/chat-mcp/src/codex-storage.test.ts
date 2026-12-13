@@ -81,6 +81,19 @@ describe("codex provider opt-in", () => {
     expect(m.isWorkspaceAllowed("", ["c:/x"])).toBe(false);
   });
 
+  it("fails closed when the allowlist is set but parses to nothing", async () => {
+    process.env["DEVPULSE_CODEX"] = "1";
+    await put("2026-12-13", ID1, { cwd: "C:\\Projects\\astra-lab\\tests\\a" });
+    for (const v of [";", "/", " ; "]) {
+      process.env["DEVPULSE_CODEX_WORKSPACES"] = v;
+      const m = await load();
+      expect(await m.codexProvider.listSessions()).toEqual([]);
+    }
+    process.env["DEVPULSE_CODEX_WORKSPACES"] = "  ";
+    const m = await load();
+    expect((await m.codexProvider.listSessions()).map((s) => s.id)).toEqual([ID1]);
+  });
+
   it("supports searching only the user's own messages", async () => {
     process.env["DEVPULSE_CODEX"] = "1";
     await put("2026-12-13", ID1, { turns: [{ user: "vraag over kaas", assistant: "conclusie zeppelin" }] });
@@ -97,6 +110,9 @@ describe("codex provider opt-in", () => {
     expect(await m.searchBM25({ query: "ontvangen", source: "codex", model: "ASTRA" })).toHaveLength(1);
     expect(await m.searchBM25({ query: "ontvangen", source: "codex", model: "other" })).toHaveLength(0);
     expect(await m.searchBM25({ query: "ontvangen", source: "codex", until: "2000-01-01" })).toHaveLength(0);
+    // a date-only until includes that whole day
+    const day = (await m.searchBM25({ query: "ontvangen", source: "codex" }))[0]!.lastModified.slice(0, 10);
+    expect(await m.searchBM25({ query: "ontvangen", source: "codex", until: day })).toHaveLength(1);
   });
 
   it("filters on client, sessionId and parentSessionId", async () => {

@@ -114,7 +114,7 @@ const TOOLS = [
         until: {
           type: "string",
           description:
-            "ISO-8601 date — only include sessions modified before this date (optional)",
+            "ISO-8601 date or date-time — only include sessions last modified on or before it; a date alone includes that whole day (optional)",
         },
         model: {
           type: "string",
@@ -139,7 +139,7 @@ const TOOLS = [
           type: "string",
           enum: ["any", "user"],
           description:
-            "'user' searches only the user's own messages (to separate what the user said from model conclusions); 'any' (default) searches user and assistant text.",
+            "'user' searches only the user's own messages (to separate what the user said from model conclusions); 'any' (default) searches user and assistant text. Session titles still count in both modes.",
         },
         includeContent: {
           type: "boolean",
