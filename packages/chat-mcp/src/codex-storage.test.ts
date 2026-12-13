@@ -138,3 +138,21 @@ describe("codex provider opt-in", () => {
     expect((await m.codexProvider.listSessions()).map((s) => s.id)).toEqual([ID1]);
   });
 });
+
+describe("DEVPULSE_SOURCES", () => {
+  afterEach(() => {
+    delete process.env["DEVPULSE_SOURCES"];
+  });
+
+  it("limits the server to the listed sources", async () => {
+    process.env["DEVPULSE_CODEX"] = "1";
+    process.env["DEVPULSE_SOURCES"] = "codex";
+    await put("2026-12-13", ID1);
+    const m = await load();
+    const prov = await import("./providers.js");
+    expect((await prov.resolveProviders("all")).map((p) => p.source)).toEqual(["codex"]);
+    expect(prov.getProvider("claude")).toBeUndefined();
+    expect(await m.searchBM25({ query: "ontvangen" })).toHaveLength(1);
+    expect(await m.searchBM25({ query: "ontvangen", source: "claude" })).toEqual([]);
+  });
+});
